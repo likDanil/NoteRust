@@ -67,9 +67,9 @@ impl Editor {
                 version,
                 "Новых релизов нет. Нажмите для повторной проверки".into(),
             ),
-            UpdateStatus::Installed(v) => (
-                format!("v{v} при перезапуске"),
-                "Обновление установлено. Откройте NoteRust заново, когда закончите работу".into(),
+            UpdateStatus::Installed { version, .. } => (
+                "Перезапустить".into(),
+                format!("Запустить NoteRust v{version} с открытыми вкладками"),
             ),
             UpdateStatus::Failed(reason) => ("Повторить обновление".into(), reason.clone()),
         };
@@ -87,8 +87,70 @@ impl Editor {
             }))
             .hover(move |el| el.bg(rgb(p.hover)))
             .hint(message, None)
-            .on_click(cx.listener(|this, _, _, cx| this.check_updates(cx)))
+            .on_click(cx.listener(|this, _, w, cx| {
+                if matches!(this.update, UpdateStatus::Installed { .. }) {
+                    this.restart_updated(w, cx);
+                } else {
+                    this.check_updates(cx);
+                }
+            }))
             .child(label)
+    }
+
+    fn update_banner(&self, cx: &Context<Self>) -> Option<impl IntoElement> {
+        let UpdateStatus::Installed {
+            version,
+            show_banner: true,
+            ..
+        } = &self.update
+        else {
+            return None;
+        };
+        let p = settings::palette(cx);
+        let action = |id: &'static str, label: &'static str| {
+            div()
+                .id(id)
+                .role(Role::Button)
+                .aria_label(label)
+                .cursor_pointer()
+                .rounded_md()
+                .px_3()
+                .py_1()
+                .hover(move |el| el.bg(rgb(p.hover)))
+                .child(label)
+        };
+        Some(
+            h_flex()
+                .flex_shrink_0()
+                .bg(rgb(p.tint))
+                .px_4()
+                .py_2()
+                .gap_2()
+                .text_sm()
+                .child(
+                    div()
+                        .flex_1()
+                        .child(format!("NoteRust v{version} готов к запуску"))
+                        .child(div().text_xs().text_color(rgb(p.muted)).child(
+                            "После перезапуска вкладки и несохранённые правки восстановятся.",
+                        )),
+                )
+                .child(
+                    action("update-later", "Позже").on_click(cx.listener(|this, _, _, cx| {
+                        if let UpdateStatus::Installed { show_banner, .. } = &mut this.update {
+                            *show_banner = false;
+                            cx.notify();
+                        }
+                    })),
+                )
+                .child(
+                    action("update-restart", "Перезапустить")
+                        .bg(rgb(p.surface))
+                        .text_color(rgb(p.accent))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .on_click(cx.listener(|this, _, w, cx| this.restart_updated(w, cx))),
+                ),
+        )
     }
 
     fn button(
@@ -446,6 +508,7 @@ impl Editor {
                     }),
             )
             .child(self.tab_bar(cx))
+            .children(self.update_banner(cx))
             .child(
                 div()
                     .flex_1()

@@ -118,7 +118,7 @@ pub fn check() -> Result<Option<Download>> {
 
 impl Download {
     // Finish the swap synchronously so quitting during download never interrupts replacement.
-    pub fn install(self) -> Result<()> {
+    pub fn install(self) -> Result<PathBuf> {
         let dir = tempfile::tempdir_in(self.exe.parent().context("Нет каталога приложения")?)?;
         let backup = dir.path().join("previous.exe");
         fs::hard_link(&self.exe, &backup).or_else(|_| fs::copy(&self.exe, &backup).map(|_| ()))?;
@@ -129,7 +129,8 @@ impl Download {
             }
             return Err(e.into());
         }
-        Ok(())
+        // Windows may report a different path for the running image after replacement.
+        Ok(self.exe)
     }
 }
 
@@ -185,13 +186,14 @@ mod tests {
             let mut file = tempfile::NamedTempFile::new_in(exe.parent().unwrap()).unwrap();
             std::io::copy(&mut fs::File::open(&exe).unwrap(), &mut file).unwrap();
             file.write_all(b"new-version").unwrap();
-            Download {
+            let installed = Download {
                 version: Version::new(1, 2, 3),
                 file,
                 exe,
             }
             .install()
             .unwrap();
+            assert_eq!(installed.file_name().unwrap(), "noterust-swap-test.exe");
             return;
         }
         let dir = tempfile::tempdir().unwrap();

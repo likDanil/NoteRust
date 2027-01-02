@@ -86,11 +86,17 @@ enum AfterSave {
     Tab,
 }
 
+static RESTART_EXE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
 enum UpdateStatus {
     Idle,
     Checking,
     Current,
-    Installed(String),
+    Installed {
+        version: String,
+        exe: PathBuf,
+        show_banner: bool,
+    },
     Failed(String),
 }
 
@@ -217,13 +223,27 @@ impl Editor {
         !self.dialog_open && self.write_session(cx).is_ok()
     }
 
+    fn restart_updated(&mut self, w: &Window, cx: &mut Context<Self>) {
+        let UpdateStatus::Installed { exe, .. } = &self.update else {
+            return;
+        };
+        if self.dialog_open || !self.flush_session(w, cx) {
+            return;
+        }
+        placement::save(w);
+        if RESTART_EXE.set(exe.clone()).is_ok() {
+            self.close_find(cx);
+            cx.quit();
+        }
+    }
+
     fn check_updates(&mut self, cx: &mut Context<Self>) {
         if cfg!(all(debug_assertions, feature = "hot-reload")) {
             return;
         }
         if matches!(
             self.update,
-            UpdateStatus::Checking | UpdateStatus::Installed(_)
+            UpdateStatus::Checking | UpdateStatus::Installed { .. }
         ) {
             return;
         }
@@ -237,12 +257,16 @@ impl Editor {
                     download
                         .map(|d| {
                             let version = d.version.to_string();
-                            d.install()?;
-                            Ok(version)
+                            let exe = d.install()?;
+                            Ok(UpdateStatus::Installed {
+                                version,
+                                exe,
+                                show_banner: true,
+                            })
                         })
                         .transpose()
                 }) {
-                    Ok(Some(v)) => UpdateStatus::Installed(v),
+                    Ok(Some(status)) => status,
                     Ok(None) => UpdateStatus::Current,
                     Err(e) => UpdateStatus::Failed(format!("{e:#}")),
                 };
@@ -536,7 +560,7 @@ impl Render for Editor {
 fn main() {
     let mut startup = startup::Trace::new();
     #[cfg(all(windows, not(all(debug_assertions, feature = "hot-reload"))))]
-    let _instance = match instance::acquire() {
+    let instance_guard = match instance::acquire() {
         Ok(Some(guard)) => guard,
         Ok(None) => return,
         Err(e) => {
@@ -614,6 +638,20 @@ fn main() {
             .detach();
             cx.activate(true);
         });
+    // Release the single-instance mutex before the updated process starts.
+    #[cfg(all(windows, not(all(debug_assertions, feature = "hot-reload"))))]
+    drop(instance_guard);
+    if let Some(exe) = RESTART_EXE.get()
+        && let Err(e) = std::process::Command::new(exe).spawn()
+    {
+        rfd::MessageDialog::new()
+            .set_title("NoteRust")
+            .set_level(MessageLevel::Error)
+            .set_description(format!(
+                "Не удалось перезапустить NoteRust. Откройте приложение вручную.\n{e}"
+            ))
+            .show();
+    }
     #[cfg(all(debug_assertions, feature = "hot-reload"))]
     if hmr::restart_requested() {
         std::process::exit(75);
