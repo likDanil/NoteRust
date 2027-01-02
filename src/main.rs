@@ -6,6 +6,7 @@
 mod hmr;
 #[cfg(all(windows, not(all(debug_assertions, feature = "hot-reload"))))]
 mod instance;
+mod placement;
 mod results;
 mod search;
 mod session;
@@ -151,8 +152,7 @@ impl Editor {
         .detach();
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |w, cx| {
-            #[cfg(all(debug_assertions, feature = "hot-reload"))]
-            hmr::save_window(w);
+            placement::save(w);
             weak.update(cx, |this, cx| {
                 if this.dialog_open {
                     return false;
@@ -563,16 +563,14 @@ fn main() {
                 }
             })
             .detach();
-            let bounds =
-                WindowBounds::Windowed(Bounds::centered(None, size(px(1050.), px(720.)), cx));
-            #[cfg(all(debug_assertions, feature = "hot-reload"))]
-            let bounds = hmr::window_bounds(cx).unwrap_or(bounds);
+            let (bounds, display_id) = placement::restore(cx);
             let opening = cx.open_window(
                 WindowOptions {
                     app_id: Some("likDanil.NoteRust".into()),
                     titlebar: Some(TitleBar::title_bar_options()),
                     window_bounds: Some(bounds),
-                    window_min_size: Some(size(px(750.), px(360.))),
+                    display_id,
+                    window_min_size: Some(placement::minimum()),
                     // Follow native VSync even on battery. Keep thermal and idle limits.
                     low_power_frame_interval: None,
                     ..Default::default()

@@ -65,11 +65,20 @@ jobs:
           $dest = Join-Path $env:RUNNER_TEMP "NoteRust smoke"
           $flags = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-")
           $appKey = 'HKCU:\Software\Classes\Applications\noterust.exe'
+          $documentKey = 'HKCU:\Software\Classes\NoteRust.Document'
+          $extensionKey = 'HKCU:\Software\Classes\.noterust'
           $classes = [Microsoft.Win32.Registry]::ClassesRoot
           $originalType = $classes.OpenSubKey('.txt').GetValue('')
           foreach ($pass in 1..2) {
             $p = Start-Process -FilePath dist/NoteRust-Setup-x64.exe -ArgumentList ($flags + ('/DIR="{0}"' -f $dest)) -WindowStyle Hidden -Wait -PassThru
             if ($p.ExitCode) { throw "Setup failed on pass $pass with code $($p.ExitCode)" }
+            if ($classes.OpenSubKey('.noterust').GetValue('') -ne 'NoteRust.Document' -or
+                $classes.OpenSubKey('.noterust\ShellNew').GetValueNames() -notcontains 'NullFile' -or
+                (Get-Item $documentKey).GetValue('') -ne 'Документ NoteRust' -or
+                (Get-Item "$documentKey\DefaultIcon").GetValue('') -ne ('"{0}\noterust.exe",0' -f $dest) -or
+                (Get-Item "$documentKey\shell\open\command").GetValue('') -ne ('"{0}\noterust.exe" "%1"' -f $dest)) {
+              throw "Invalid NoteRust ShellNew registration"
+            }
             $shellNew = $classes.OpenSubKey('.txt\ShellNew')
             if (!$shellNew -or !($shellNew.GetValueNames() -match '^(NullFile|FileName|Data|Command)$')) {
               throw "Missing .txt creation command"
@@ -87,6 +96,7 @@ jobs:
           $p = Start-Process -FilePath "$dest/unins000.exe" -ArgumentList $flags -WindowStyle Hidden -Wait -PassThru
           if ($p.ExitCode -or (Test-Path "$dest/noterust.exe")) { throw "Uninstall failed" }
           if (Test-Path $appKey) { throw "Open With registration left behind" }
+          if ((Test-Path $documentKey) -or (Test-Path "$extensionKey\ShellNew")) { throw "NoteRust registration left behind" }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64

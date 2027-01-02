@@ -48,6 +48,12 @@ Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreve
 Source: "..\assets\LICENSE-LUCIDE"; DestDir: "{app}"; DestName: "LICENSE-LUCIDE.txt"; Flags: ignoreversion
 
 [Registry]
+Root: HKCU; Subkey: "Software\Classes\.noterust"; ValueType: string; ValueData: "NoteRust.Document"; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\Classes\.noterust\ShellNew"; ValueType: string; ValueName: "NullFile"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\Classes\NoteRust.Document"; ValueType: string; ValueData: "Документ NoteRust"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\NoteRust.Document\DefaultIcon"; ValueType: string; ValueData: """{app}\noterust.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\NoteRust.Document\shell\open\command"; ValueType: string; ValueData: """{app}\noterust.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\Applications\noterust.exe\SupportedTypes"; ValueType: string; ValueName: ".noterust"; ValueData: ""
 ; Keep the shared Windows command after uninstall. It has no dependency on NoteRust.
 Root: HKCU; Subkey: "Software\Classes\.txt\ShellNew"; ValueType: string; ValueName: "NullFile"; ValueData: ""; Check: NeedsTextDocument
 Root: HKCU; Subkey: "Software\Classes\Applications\noterust.exe"; Flags: uninsdeletekey

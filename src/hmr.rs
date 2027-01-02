@@ -4,7 +4,7 @@ mod compatibility;
 use crate::Editor;
 use dioxus_devtools_types::DevserverMsg;
 use futures::{StreamExt, channel::mpsc};
-use gpui::{App, Bounds, Context, Pixels, WeakEntity, Window, WindowBounds, px};
+use gpui::{App, Context, WeakEntity, Window};
 use std::sync::atomic::{AtomicBool, Ordering};
 use subsecond::{HotFn, JumpTable};
 use tungstenite::Message;
@@ -73,43 +73,6 @@ pub(super) fn render<T: 'static, R>(
     HotFn::current(content).call((view, window, cx))
 }
 
-const WINDOW_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/target/hmr-window.json");
-
-pub(super) fn window_bounds(cx: &App) -> Option<WindowBounds> {
-    let (bounds, maximized): (Bounds<Pixels>, bool) =
-        serde_json::from_slice(&std::fs::read(WINDOW_FILE).ok()?).ok()?;
-    if bounds.size.width < px(750.)
-        || bounds.size.height < px(360.)
-        || !cx
-            .displays()
-            .iter()
-            .any(|d| d.bounds().contains(&bounds.center()))
-    {
-        return None;
-    }
-    Some(if maximized {
-        WindowBounds::Maximized(bounds)
-    } else {
-        WindowBounds::Windowed(bounds)
-    })
-}
-
-pub(super) fn save_window(window: &Window) {
-    if window.is_fullscreen() || window.bounds().origin.y * window.scale_factor() < px(-30000.) {
-        return;
-    }
-    let state = window.window_bounds();
-    let data = (
-        state.get_bounds(),
-        matches!(state, WindowBounds::Maximized(_)),
-    );
-    if let Ok(bytes) = serde_json::to_vec(&data)
-        && let Err(error) = std::fs::write(WINDOW_FILE, bytes)
-    {
-        eprintln!("[hmr] {error}");
-    }
-}
-
 enum Event {
     SaveWindow,
     Patch(JumpTable),
@@ -121,7 +84,7 @@ pub(super) fn init(cx: &App, window: &Window, editor: WeakEntity<Editor>) {
     set_window_icon(window);
     let handle = window.window_handle();
     let save = move |cx: &mut App| {
-        let _ = handle.update(cx, |_, w, _| save_window(w));
+        let _ = handle.update(cx, |_, w, _| crate::placement::save(w));
     };
     cx.on_app_quit(move |cx| {
         save(cx);

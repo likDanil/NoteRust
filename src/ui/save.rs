@@ -2,6 +2,7 @@ use super::*;
 
 const TYPES: &[(&str, &str)] = &[
     ("txt", "Текст"),
+    ("noterust", "Документ NoteRust"),
     ("md", "Markdown"),
     ("json", "JSON"),
     ("csv", "CSV"),
