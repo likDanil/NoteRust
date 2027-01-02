@@ -1,49 +1,36 @@
-# NoteRust
+<div align="center">
+  <img src="assets/noterust.png" width="128" height="128" alt="Бумажная лиса">
+  <h1>NoteRust</h1>
 
-Минималистичный редактор текста для Windows на Rust, GPUI и GPUI Component.
+  <a href="https://github.com/likDanil/NoteRust/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/likDanil/NoteRust?style=flat-square&amp;label=release&amp;color=blue"></a>
+  <a href="https://github.com/likDanil/NoteRust/releases"><img alt="Всего скачиваний" src="https://img.shields.io/github/downloads/likDanil/NoteRust/total?style=flat-square&amp;color=brightgreen"></a>
+  <a href="https://github.com/likDanil/NoteRust/stargazers"><img alt="Звёзды на GitHub" src="https://img.shields.io/github/stars/likDanil/NoteRust?style=flat-square&amp;color=blue"></a>
+  <a href="LICENSE"><img alt="Лицензия GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-orange?style=flat-square"></a>
+  <a href="Cargo.toml"><img alt="Интерфейс на GPUI" src="https://img.shields.io/badge/UI-GPUI-6e56cf?style=flat-square"></a>
 
-## Запуск
+  <p>Простой текстовый редактор для Windows.</p>
 
-Установите Rust stable с MSVC и Visual Studio Build Tools с компонентами C++ и Windows SDK.
+  <strong><a href="https://github.com/likDanil/NoteRust/releases/latest/download/NoteRust-Setup-x64.exe">Скачать установщик для Windows x64</a></strong> · <a href="https://github.com/likDanil/NoteRust/releases">Все релизы</a>
+</div>
 
-```powershell
-cargo run --locked
-cargo run --locked -- "C:\Notes\пример.txt"
-cargo test --locked
-cargo build --release --locked
-```
+![Окно редактора NoteRust](assets/main-noterust.png)
 
-После сборки с флагом --release приложение находится в `target/release/noterust.exe`.
-
-## Окно
-
-В одном сеансе Windows работает одна копия NoteRust. Повторный запуск возвращает на экран открытый документ. Путь, переданный при повторном запуске, игнорируется. Для смены документа используйте Ctrl+O.
-
-Перетаскивайте окно за название документа или свободную часть верхней панели. Двойной щелчок разворачивает окно и возвращает прежний размер. Кнопка в строке состояния переключает визуальный перенос строк без изменения файла.
-
-## Управление
+## Горячие клавиши
 
 | Действие | Клавиши |
 | --- | --- |
-| Новый документ | Ctrl+N |
-| Открыть | Ctrl+O |
+| Создать документ | Ctrl+N |
+| Открыть файлы | Ctrl+O |
+| Сменить вкладку | Ctrl+Tab или Ctrl+Shift+Tab |
+| Закрыть вкладку | Ctrl+W |
 | Сохранить | Ctrl+S |
 | Сохранить как | Ctrl+Shift+S |
-| Найти | Ctrl+F |
-| Следующее или предыдущее совпадение | F3 или Shift+F3 |
-| Перейти из поля поиска | Enter или Shift+Enter |
+| Найти в документе | Ctrl+F |
+| Найти во всех вкладках | Ctrl+Shift+F |
+| Следующее совпадение | F3 или Enter в поле поиска |
+| Предыдущее совпадение | Shift+F3 или Shift+Enter в поле поиска |
 | Закрыть поиск | Esc |
 
-По умолчанию поиск воспринимает запрос буквально и игнорирует регистр. Кнопка **Aa** включает учёт регистра. Для поиска по шаблону включите **RegExp**. Например, `^Ошибка\s+\d+` найдёт слово «Ошибка» и номер в начале строки. Используется синтаксис Rust regex без обратных ссылок и опережающих или ретроспективных проверок.
+## Лицензия
 
-Редактор работает с одним документом UTF-8. Сохраняет BOM при наличии. Если в файле встречается CRLF, при записи все переводы строк приводятся к CRLF. Поиск обрабатывает документ целиком, на больших файлах возможны задержки.
-
-## Обновления Windows x64
-
-При запуске NoteRust проверяет [последний стабильный релиз](https://github.com/likDanil/NoteRust/releases/latest). Для ручной проверки нажмите на версию внизу слева. Если проверка не удалась, наведите указатель на сообщение, чтобы увидеть причину.
-
-Приложение загружает NoteRust-windows-x86_64.exe по HTTPS, сверяет размер и SHA-256 с метаданными GitHub и заменяет исполняемый файл. Новая версия действует при следующем запуске. Редактор не закрывает документы и не запрашивает повышение прав. Храните EXE в доступной для записи папке. Обновления доверяют владельцам репозитория и GitHub Releases. Отдельная подпись издателя не используется.
-
-## Публикация
-
-При каждом push в main GitHub Actions запускает тесты и сборку Windows x64. Для нового выпуска повысьте версию пакета в Cargo.toml, выполните cargo build и отправьте Cargo.toml вместе с Cargo.lock в main. После успешной сборки workflow создаст тег vX.Y.Z и релиз с EXE. Уже выпущенные версии не перезаписываются. Сборку можно повторить вручную в Actions → NoteRust Windows → Run workflow.
+NoteRust распространяется под лицензией [GNU GPL версии 3](LICENSE) (GPL-3.0-only).

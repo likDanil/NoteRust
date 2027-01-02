@@ -5,6 +5,7 @@ use std::ops::Range;
 pub struct Search {
     pub pattern: bool,
     pub case: bool,
+    pub word: bool,
     pub matches: Vec<Range<usize>>,
     pub index: usize,
     pub error: Option<String>,
@@ -18,16 +19,7 @@ impl Search {
         if query.is_empty() {
             return;
         }
-        let source = if self.pattern {
-            query.to_owned()
-        } else {
-            regex::escape(query)
-        };
-        match RegexBuilder::new(&source)
-            .case_insensitive(!self.case)
-            .multi_line(true)
-            .build()
-        {
+        match self.compile(query) {
             Ok(re) => {
                 self.matches.extend(re.find_iter(text).map(|m| m.range()));
                 let next = self.matches.partition_point(|m| m.start < cursor);
@@ -39,6 +31,21 @@ impl Search {
                 self.error = Some(e.to_string().lines().last().unwrap_or_default().to_owned())
             }
         }
+    }
+
+    pub fn compile(&self, query: &str) -> Result<regex::Regex, regex::Error> {
+        let mut source = if self.pattern {
+            query.to_owned()
+        } else {
+            regex::escape(query)
+        };
+        if self.word {
+            source = format!(r"\b(?:{source})\b");
+        }
+        RegexBuilder::new(&source)
+            .case_insensitive(!self.case)
+            .multi_line(true)
+            .build()
     }
 
     pub fn step(&mut self, back: bool) {
@@ -64,7 +71,8 @@ mod tests {
         assert_eq!(s.matches, [0..3, 8..11]);
         s.case = true;
         s.refresh("Я. я! я.", "я.", 0);
-        assert_eq!(s.matches, [8..11]);
+        assert_eq!(s.matches.len(), 1);
+        assert_eq!(s.matches[0], 8..11);
     }
 
     #[test]
@@ -83,13 +91,26 @@ mod tests {
     }
 
     #[test]
+    fn unicode_whole_words() {
+        let mut s = Search {
+            word: true,
+            ..Default::default()
+        };
+        let text = "котик Кот, кот_2. кот";
+        s.refresh(text, "кот", 0);
+        let found: Vec<_> = s.matches.iter().map(|m| &text[m.clone()]).collect();
+        assert_eq!(found, ["Кот", "кот"]);
+    }
+
+    #[test]
     fn invalid_and_empty_patterns() {
         let mut s = Search {
             pattern: true,
             ..Default::default()
         };
         s.refresh("я", "^", 0);
-        assert_eq!(s.matches, [0..0]);
+        assert_eq!(s.matches.len(), 1);
+        assert_eq!(s.matches[0], 0..0);
         s.refresh("я", "[", 0);
         assert!(s.error.is_some() && s.matches.is_empty());
         s.step(true);

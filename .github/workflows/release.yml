@@ -23,7 +23,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Read version from Cargo.toml
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Read version and find the Windows SDK
         id: version
         shell: pwsh
         run: |
@@ -31,6 +32,11 @@ jobs:
           $version = ($metadata.packages | Where-Object name -eq 'noterust').version
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Expected stable version" }
           "tag=v$version" >> $env:GITHUB_OUTPUT
+          "APP_VERSION=$version" >> $env:GITHUB_ENV
+          $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\fxc.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$fxc) { throw "Windows SDK fxc.exe missing" }
+          "GPUI_FXC_PATH=$($fxc.FullName)" >> $env:GITHUB_ENV
       - uses: actions/cache@v4
         with:
           path: |
@@ -42,11 +48,51 @@ jobs:
             windows-x64-${{ hashFiles('Cargo.lock') }}-
       - run: cargo test --release --locked
       - run: cargo build --release --locked
-      - run: Copy-Item target/release/noterust.exe NoteRust-windows-x86_64.exe
+      - name: Package portable EXE and Inno Setup installer
+        shell: pwsh
+        run: |
+          choco upgrade innosetup -y --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $compiler = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$compiler) { throw "ISCC.exe missing" }
+          & $compiler.FullName "/DAppVersion=$env:APP_VERSION" installer/windows.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item target/release/noterust.exe dist/NoteRust-windows-x86_64.exe
+      - name: Verify install, upgrade and removal
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP "NoteRust smoke"
+          $flags = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-")
+          $appKey = 'HKCU:\Software\Classes\Applications\noterust.exe'
+          $classes = [Microsoft.Win32.Registry]::ClassesRoot
+          $originalType = $classes.OpenSubKey('.txt').GetValue('')
+          foreach ($pass in 1..2) {
+            $p = Start-Process -FilePath dist/NoteRust-Setup-x64.exe -ArgumentList ($flags + ('/DIR="{0}"' -f $dest)) -WindowStyle Hidden -Wait -PassThru
+            if ($p.ExitCode) { throw "Setup failed on pass $pass with code $($p.ExitCode)" }
+            $shellNew = $classes.OpenSubKey('.txt\ShellNew')
+            if (!$shellNew -or !($shellNew.GetValueNames() -match '^(NullFile|FileName|Data|Command)$')) {
+              throw "Missing .txt creation command"
+            }
+            if ($classes.OpenSubKey('.txt').GetValue('') -ne $originalType) { throw "Changed .txt file type" }
+            if ((Get-Item "$appKey\SupportedTypes").GetValueNames() -notcontains '.txt') { throw "Missing .txt support" }
+            if ((Get-Item "$appKey\shell\open\command").GetValue('') -ne ('"{0}\noterust.exe" "%1"' -f $dest)) {
+              throw "Invalid Open With command"
+            }
+            foreach ($name in "noterust.exe", "LICENSE.txt", "LICENSE-LUCIDE.txt") {
+              if (!(Test-Path -LiteralPath (Join-Path $dest $name))) { throw "Missing $name" }
+            }
+            if ((Get-FileHash "$dest/noterust.exe").Hash -ne (Get-FileHash dist/NoteRust-windows-x86_64.exe).Hash) { throw "EXE mismatch" }
+          }
+          $p = Start-Process -FilePath "$dest/unins000.exe" -ArgumentList $flags -WindowStyle Hidden -Wait -PassThru
+          if ($p.ExitCode -or (Test-Path "$dest/noterust.exe")) { throw "Uninstall failed" }
+          if (Test-Path $appKey) { throw "Open With registration left behind" }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
-          path: NoteRust-windows-x86_64.exe
+          path: |
+            dist/NoteRust-windows-x86_64.exe
+            dist/NoteRust-Setup-x64.exe
           if-no-files-found: error
           retention-days: 7
 
@@ -72,4 +118,4 @@ jobs:
             echo "Already published $latest, skipping $TAG"
             exit 0
           fi
-          gh release create "$TAG" NoteRust-windows-x86_64.exe --target "$GITHUB_SHA" --title "NoteRust $TAG" --generate-notes
+          gh release create "$TAG" NoteRust-windows-x86_64.exe NoteRust-Setup-x64.exe --target "$GITHUB_SHA" --title "NoteRust $TAG" --generate-notes

@@ -1,28 +1,47 @@
 [package]
 name = "noterust"
-version = "0.1.1"
+version = "1.0.0"
 edition = "2024"
+license = "GPL-3.0-only"
+
+[features]
+hot-reload = [
+    "dep:dioxus-cli-config", "dep:dioxus-devtools-types", "dep:subsecond",
+    "dep:futures", "dep:tungstenite", "dep:quote", "dep:syn",
+    "windows-sys/Win32_System_LibraryLoader", "windows-sys/Win32_UI_HiDpi",
+]
 
 [dependencies]
 anyhow = "1"
+dirs = "6"
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 ureq = { version = "2.12", default-features = false, features = ["tls"] }
 self-replace = "1.5"
-gpui = "0.2.2"
-gpui-component = "0.5.1"
-gpui-component-assets = "0.5.1"
+gpui = { version = "=0.3.0", features = ["windows-manifest"] }
+gpui_platform = { version = "=0.3.0", features = ["wayland", "x11", "font-kit"] }
+gpui-component = { version = "=1.0.0", features = ["syntect"] }
+gpui-kit-assets = { version = "=1.0.0", features = ["bundled"] }
 regex = "1"
 rfd = "0.15"
 tempfile = "3"
+
+dioxus-cli-config = { version = "=0.7.10", optional = true }
+dioxus-devtools-types = { version = "=0.7.10", optional = true }
+subsecond = { version = "=0.7.10", optional = true }
+futures = { version = "0.3", optional = true }
+tungstenite = { version = "0.28", optional = true }
+quote = { version = "1", optional = true }
+syn = { version = "3", features = ["full"], optional = true }
+walkdir = "2"
 
 [profile.dev]
 debug = 0
 
 [target.'cfg(windows)'.dependencies]
 raw-window-handle = "0.6"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Security", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse"] }
 [target.'cfg(windows)'.build-dependencies]
 tauri-winres = "0.3.7"
