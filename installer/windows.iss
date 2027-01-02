@@ -62,12 +62,13 @@ Name: "{autodesktop}\NoteRust"; Filename: "{app}\noterust.exe"; Tasks: desktopic
 Filename: "{app}\noterust.exe"; Description: "{cm:LaunchProgram,NoteRust}"; Flags: nowait postinstall skipifsilent
 
 [Code]
-function NeedsTextDocument: Boolean;
 const
-  Key = '.txt\ShellNew';
+  TextDocumentKey = '.txt\ShellNew';
+
+function NeedsTextDocument: Boolean;
 begin
-  Result := not (RegValueExists(HKCR, Key, 'NullFile') or
-                 RegValueExists(HKCR, Key, 'FileName') or
-                 RegValueExists(HKCR, Key, 'Data') or
-                 RegValueExists(HKCR, Key, 'Command'));
+  Result := not (RegValueExists(HKCR, TextDocumentKey, 'NullFile') or
+                 RegValueExists(HKCR, TextDocumentKey, 'FileName') or
+                 RegValueExists(HKCR, TextDocumentKey, 'Data') or
+                 RegValueExists(HKCR, TextDocumentKey, 'Command'));
 end;
